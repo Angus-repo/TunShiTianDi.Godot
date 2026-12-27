@@ -51,7 +51,7 @@ func settings() -> bool:
 	await press("fc_confirm")
 	if app.menu.title != "游戏辅助":
 		return false
-	for i in 4:
+	for i in 3:
 		await press("move_down")
 	return app.menu.entries[app.menu.selection].caption == "兵粮不消耗"
 
@@ -76,12 +76,12 @@ func _initialize() -> void:
 		printerr("Settings menu inaccessible ", app.mode, " ", app.menu)
 		quit(1)
 		return
-	check(app.menu.entries[4].menu_label == "兵粮不消耗　关闭" and app.menu.entries[5].menu_label == "穿墙　关闭", "defaults off")
+	check(app.menu.entries[3].menu_label == "兵粮不消耗　关闭" and app.menu.entries[4].menu_label == "穿墙　关闭", "defaults off")
 	await press("fc_confirm")
-	check(app.menu.selection == 4 and GameplaySettings.no_food_consumption() and not GameplaySettings.walk_through_walls(), "food independent")
+	check(app.menu.selection == 3 and GameplaySettings.no_food_consumption() and not GameplaySettings.walk_through_walls(), "food independent")
 	await press("move_down")
 	await press("fc_confirm")
-	check(app.menu.selection == 5 and app.menu.entries[5].menu_label == "穿墙　开启", "wall toggle selected")
+	check(app.menu.selection == 4 and app.menu.entries[4].menu_label == "穿墙　开启", "wall toggle selected")
 	await press("fc_cancel")
 	check(app.menu.entries[app.menu.selection].menu_label == "常用设置", "旧配置默认返回首项")
 	await press("fc_confirm")

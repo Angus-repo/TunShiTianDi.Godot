@@ -3,7 +3,7 @@ class_name GameplaySettings
 extends RefCounted
 
 
-const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8]
+const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8, 16, 32, 64]
 enum PortraitStyle { DEFAULT, FIRST, SECOND }
 enum Language { SIMPLIFIED, TRADITIONAL }
 const FOLLOW_SYSTEM := -1

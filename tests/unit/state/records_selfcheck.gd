@@ -357,11 +357,23 @@ func _run() -> void:
 	_eq(GameplaySettings.boosted_reward(30, 4, 90, 100), 10, "BoostedReward 受上限截断")
 	_eq(GameplaySettings.boosted_reward(30, 4, 0, 1000), 120, "BoostedReward 满额")
 	GameplaySettings.settings_path = ROOT + "/GameplaySettings.json"
-	_write_text(GameplaySettings.settings_path, '{"skipRandomEncounters":false,"goldMultiplier":4,"experienceMultiplier":null,"pixelFont":{}}')
+	_write_text(GameplaySettings.settings_path, '{"goldMultiplier":8,"experienceMultiplier":1,"language":1,"masterVolumeStep":2}')
 	GameplaySettings.settings = null
-	_eq(GameplaySettings.experience_multiplier(), 1, "无效经验倍率使用默认值")
+	_check(GameplaySettings.experience_multiplier() == 10 and GameplaySettings.gold_multiplier() == 10
+			and GameplaySettings.food_multiplier() == 10, "旧版倍率升级到十倍，不叠加")
+	_check(GameplaySettings.language_preference() == 1 and GameplaySettings.master_volume() == 2, "升级不改语言和音量")
+	GameplaySettings.set_food_multiplier(1)
+	GameplaySettings.set_gold_multiplier(1)
+	GameplaySettings.set_experience_multiplier(1)
+	GameplaySettings.settings = null
+	_check(GameplaySettings.experience_multiplier() == 1 and GameplaySettings.gold_multiplier() == 1
+			and GameplaySettings.food_multiplier() == 1, "升级后手动改回一倍，重新加载不会再重置")
+	_write_text(GameplaySettings.settings_path, '{"skipRandomEncounters":false,"goldMultiplier":4,"foodMultiplier":-5,"experienceMultiplier":null,"pixelFont":{}}')
+	GameplaySettings.settings = null
+	_eq(GameplaySettings.experience_multiplier(), 10, "无效经验倍率使用默认值")
+	_eq(GameplaySettings.food_multiplier(), 10, "无效兵粮倍率使用默认值")
 	_check(GameplaySettings.pixel_font(), "异常开关沿用默认值")
-	_eq(GameplaySettings.gold_multiplier(), 4, "旧设置保留倍率")
+	_eq(GameplaySettings.gold_multiplier(), 4, "保留新版本已选择的金钱倍率")
 	_check(not GameplaySettings.SettingsData.new().input_memory, "新配置默认关闭按键记忆")
 	_check(not GameplaySettings.input_memory(), "旧配置没有按键记忆字段时默认关闭")
 	GameplaySettings.set_input_memory(true)
@@ -390,7 +402,7 @@ func _run() -> void:
 	GameplaySettings.set_experience_multiplier(4)
 	_eq(GameplaySettings.experience_multiplier(), 4, "经验倍率写入生效")
 	GameplaySettings.set_experience_multiplier(3)
-	_eq(GameplaySettings.experience_multiplier(), 1, "非白名单倍率回落为1")
+	_eq(GameplaySettings.experience_multiplier(), 10, "非白名单倍率回落为10")
 	GameplaySettings.set_gold_multiplier(8)
 	GameplaySettings.set_skip_random_encounters(true)
 	_eq(GameplaySettings.gold_multiplier(), 8, "金币倍率写入生效")
@@ -408,7 +420,7 @@ func _run() -> void:
 	var settings_text := _read_text(GameplaySettings.settings_path)
 	var settings_json: Variant = JSON.parse_string(settings_text)
 	_check(settings_json is Dictionary and settings_json.has("skipRandomEncounters")
-		and settings_json.has("experienceMultiplier") and settings_json.has("goldMultiplier")
+		and settings_json.has("experienceMultiplier") and settings_json.has("goldMultiplier") and settings_json.has("foodMultiplier")
 		and settings_json.get("noFoodConsumption") == true and settings_json.get("walkThroughWalls") == true
 		and settings_json.get("pixelFont") == true and settings_json.get("fcBgm") == false
 		and settings_json.get("crtFilter") == true
@@ -436,6 +448,7 @@ func _run() -> void:
 	GameplaySettings.set_gold_multiplier(1)
 	GameplaySettings.set_experience_multiplier(1)
 	for xp in GameplaySettings.REWARD_MULTIPLIERS:
+		GameplaySettings.set_food_multiplier(xp)
 		for gold in GameplaySettings.REWARD_MULTIPLIERS:
 			GameplaySettings.set_experience_multiplier(xp)
 			GameplaySettings.set_gold_multiplier(gold)
@@ -443,10 +456,11 @@ func _run() -> void:
 			GameplaySettings.settings = null
 			_eq(GameplaySettings.experience_multiplier(), xp, "重载经验倍率")
 			_eq(GameplaySettings.gold_multiplier(), gold, "重载金钱倍率")
+			_eq(GameplaySettings.food_multiplier(), xp, "重载兵粮倍率")
 	GameplaySettings.set_actor_outline(true)
 	GameplaySettings.set_experience_multiplier(1)
 	GameplaySettings.set_gold_multiplier(1)
-	_eq(GameplaySettings.experience_multiplier(), 1, "恢复默认倍率")
+	_eq(GameplaySettings.experience_multiplier(), 1, "手动恢复原版倍率")
 
 	_eq(GameDisplay.frame_rect(1024, 960), Rect2(0, 0, 1024, 960), "FrameRect 整数倍放大")
 	_near(GameDisplay.frame_rect(1000, 1000).position.y, 31.25, "FrameRect 居中偏移")

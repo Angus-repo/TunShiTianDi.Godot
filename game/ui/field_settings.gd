@@ -56,8 +56,7 @@ static func _toggle(label: String, enabled: bool, setter: Callable) -> Option:
 
 
 static func _reward(label: String, getter: Callable, setter: Callable) -> Option:
-	var levels := GameplaySettings.REWARD_MULTIPLIERS.duplicate()
-	levels.sort()
+	var levels := GameplaySettings.REWARD_MULTIPLIERS
 	var labels := levels.map(func(n): return str(n) + "倍")
 	var option := Option.new(label, labels, levels.find(getter.call()),
 			func(index: int): setter.call(levels[index]))
@@ -144,6 +143,7 @@ static func _show_assists(app) -> void:
 				func(enabled: bool): GameplaySettings.set_skip_random_encounters(not enabled)),
 		_reward("战斗经验", GameplaySettings.experience_multiplier, GameplaySettings.set_experience_multiplier),
 		_reward("战斗金钱", GameplaySettings.gold_multiplier, GameplaySettings.set_gold_multiplier),
+		_reward("战斗兵粮", GameplaySettings.food_multiplier, GameplaySettings.set_food_multiplier),
 		_toggle("兵粮不消耗", GameplaySettings.no_food_consumption(), GameplaySettings.set_no_food_consumption),
 		_toggle("穿墙", GameplaySettings.walk_through_walls(), GameplaySettings.set_walk_through_walls),
 	])

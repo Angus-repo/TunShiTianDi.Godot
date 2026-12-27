@@ -3,7 +3,8 @@ class_name GameplaySettings
 extends RefCounted
 
 
-const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8]
+const DEFAULT_REWARD_MULTIPLIER := 10
+const REWARD_MULTIPLIERS: Array = [0, 1, 2, 4, 8, 10]
 enum PortraitStyle { DEFAULT, FIRST, SECOND }
 enum Language { SIMPLIFIED, TRADITIONAL }
 const FOLLOW_SYSTEM := -1
@@ -29,8 +30,9 @@ class SettingsData extends RefCounted:
 	var master_volume := 4
 	var fullscreen := true
 	var fc_bgm: bool = true
-	var experience_multiplier: int = 1
-	var gold_multiplier: int = 1
+	var experience_multiplier: int = DEFAULT_REWARD_MULTIPLIER
+	var gold_multiplier: int = DEFAULT_REWARD_MULTIPLIER
+	var food_multiplier: int = DEFAULT_REWARD_MULTIPLIER
 
 	func to_dict() -> Dictionary:
 		return {"instantDialogue": instant_dialogue,
@@ -51,7 +53,8 @@ class SettingsData extends RefCounted:
 			"fullscreen": fullscreen,
 			"fcBgm": fc_bgm,
 			"experienceMultiplier": experience_multiplier,
-			"goldMultiplier": gold_multiplier}
+			"goldMultiplier": gold_multiplier,
+			"foodMultiplier": food_multiplier}
 
 	## 旧版设置只覆盖已保存的字段，新选项沿用默认值。
 	func overwrite(d: Dictionary) -> void:
@@ -93,10 +96,15 @@ class SettingsData extends RefCounted:
 			fullscreen = JsonFields.saved_flag(d["fullscreen"], fullscreen)
 		if d.has("fcBgm"):
 			fc_bgm = JsonFields.saved_flag(d["fcBgm"], fc_bgm)
-		if JsonFields.is_integer(d.get("experienceMultiplier")):
-			experience_multiplier = int(d["experienceMultiplier"])
-		if JsonFields.is_integer(d.get("goldMultiplier")):
-			gold_multiplier = int(d["goldMultiplier"])
+		# 1.0.7.1 及更早的配置没有战斗兵粮倍率。升级时三项统一从 10 倍开始，
+		# 以后只读取玩家各自选择的倍率，不再把旧倍率叠加到战斗奖励上。
+		if d.has("foodMultiplier"):
+			if JsonFields.is_integer(d.get("experienceMultiplier")):
+				experience_multiplier = int(d["experienceMultiplier"])
+			if JsonFields.is_integer(d.get("goldMultiplier")):
+				gold_multiplier = int(d["goldMultiplier"])
+			if JsonFields.is_integer(d["foodMultiplier"]):
+				food_multiplier = int(d["foodMultiplier"])
 
 
 static var settings = null
@@ -245,6 +253,10 @@ static func gold_multiplier() -> int:
 	return int(_current().gold_multiplier)
 
 
+static func food_multiplier() -> int:
+	return int(_current().food_multiplier)
+
+
 static func set_skip_random_encounters(skip: bool) -> void:
 	_update_settings(func(data): data.skip_random_encounters = skip)
 
@@ -303,8 +315,12 @@ static func set_gold_multiplier(multiplier: int) -> void:
 	_update_settings(func(data): data.gold_multiplier = _valid_multiplier(multiplier))
 
 
+static func set_food_multiplier(multiplier: int) -> void:
+	_update_settings(func(data): data.food_multiplier = _valid_multiplier(multiplier))
+
+
 static func _valid_multiplier(multiplier: int) -> int:
-	return multiplier if REWARD_MULTIPLIERS.find(multiplier) >= 0 else 1
+	return multiplier if multiplier in REWARD_MULTIPLIERS else DEFAULT_REWARD_MULTIPLIER
 
 
 static func _load():
@@ -320,6 +336,7 @@ static func _load():
 			data.overwrite(parsed)
 	data.experience_multiplier = _valid_multiplier(data.experience_multiplier)
 	data.gold_multiplier = _valid_multiplier(data.gold_multiplier)
+	data.food_multiplier = _valid_multiplier(data.food_multiplier)
 	return data
 
 

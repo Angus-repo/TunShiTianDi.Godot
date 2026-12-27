@@ -13,7 +13,7 @@
 # 断言组：
 #   A 进仗参数装配（BuildParty 出敌队 + loadout 字段映射 + BuildAllies 顺序 +
 #     EnemyOpeningFormation 表 + 吕布门 + StartFixedBattle 装配/缺仗兜底）
-#   B 结算字段回写（exp/gold/food 24 位回绕、战果幂等、胜仗 defeatedBattles/
+#   B 结算字段回写（exp/gold/food 十倍及上限、战果幂等、胜仗 defeatedBattles/
 #     0x630000+(id<<8)+0x90/GeneralAvailable 旗标、speaker 解析）
 #   C 投降门条件 2 例（A451/A45D 候选门 id>=8 且 raw!=0x98；HorseItem=0x2C
 #     付马成功/无马拒绝 + 0x06A 台词上下文 itemId=0x2C + amount=报价）
@@ -504,27 +504,44 @@ func _run_in_tree() -> void:
 	var gold0: int = app.state.gold
 	var food0: int = app.state.food
 	BATTLE.show_battle_rewards(app)
-	var exp_gain: int = app.battle.experience_reward()
-	var gold_gain: int = app.battle.gold_reward()
-	var food_gain: int = app.battle.food_reward()
+	var exp_gain: int = app.battle.experience_reward() * 10
+	var gold_gain: int = app.battle.gold_reward() * 10
+	var food_gain: int = app.battle.food_reward() * 10
+	_ok(exp_gain > 0 and gold_gain > 0 and food_gain > 0, "B1 三项原始奖励非零")
 	var summary = app.battle_controller.presentation
 	_ok(summary.post_victory_summary and summary.summary_food == app.state.food
 			and summary.summary_level == app.state.level and summary.summary_gold == app.state.gold
 			and summary.summary_experience == app.state.experience, "B1 战果到账时显示全军总量")
-	_ok(app.battle_controller.reference_messages.back().layout.text.ends_with("获得兵粮 %d" % food_gain),
-			"B1 本场兵粮所得与总量分开显示")
+	var expected := "获得经验 %d\n获得金钱 %d\n获得兵粮 %d" % [exp_gain, gold_gain, food_gain]
+	_ok(app.battle_controller.reference_messages.back().layout.text == expected, "B1 三项战果显示实际十倍收入")
 	_ok(app.battle_rewards_issued, "B1 战果幂等旗标 battleRewardsIssued")
-	_ok(app.state.experience == Progression.clamp_experience(exp0 + exp_gain),
-			"B1 exp 回写 = ClampExperience(%d+%d) → %d" % [exp0, exp_gain, app.state.experience])
-	_ok(app.state.gold == (gold0 + gold_gain) & 0xFFFFFF,
-			"B1 gold 回写 24 位回绕 (%d+%d)&0xFFFFFF → %d" % [gold0, gold_gain, app.state.gold])
-	_ok(app.state.food == (food0 + food_gain) & 0xFFFFFF,
-			"B1 food 回写 24 位回绕 (%d+%d)&0xFFFFFF → %d" % [food0, food_gain, app.state.food])
-	_ok(app.state.experience <= Progression.MAXIMUM_EXPERIENCE,
-			"B1 exp 不越界 MaximumExperience=0x%X" % Progression.MAXIMUM_EXPERIENCE)
-	var gold_after: int = app.state.gold
+	_ok(app.state.experience == exp0 + exp_gain, "B1 经验十倍 +%d" % exp_gain)
+	_ok(app.state.gold == gold0 + gold_gain, "B1 金钱十倍 +%d" % gold_gain)
+	_ok(app.state.food == food0 + food_gain, "B1 兵粮十倍 +%d" % food_gain)
 	BATTLE.show_battle_rewards(app)
-	_ok(app.state.gold == gold_after, "B1 二次 ShowBattleRewards 幂等不重复发钱")
+	_ok(app.state.experience == exp0 + exp_gain and app.state.gold == gold0 + gold_gain
+			and app.state.food == food0 + food_gain, "B1 重复结算不再发放三项奖励")
+
+	# 同一支敌军按攻城结算，验证十倍仅在固定战斗的基础奖励上应用一次。
+	app.battle.is_fixed_battle = true
+	app.battle_id = 0x14
+	app.battle_rewards_issued = false
+	app.state.experience = 0
+	app.state.gold = 0
+	app.state.food = 0
+	BATTLE.show_battle_rewards(app)
+	_ok(app.state.experience == 10 * app.battle.experience_reward()
+			and app.state.gold == 10 * app.battle.gold_reward()
+			and app.state.food == 10 * app.battle.food_reward(), "B1 固定战三项收入十倍")
+	app.battle_rewards_issued = false
+	app.state.experience = Progression.MAXIMUM_EXPERIENCE - 1
+	app.state.gold = 0xFFFFFF - 2
+	app.state.food = 0xFFFFFF - 3
+	BATTLE.show_battle_rewards(app)
+	_ok(app.state.experience == Progression.MAXIMUM_EXPERIENCE and app.state.gold == 0xFFFFFF
+			and app.state.food == 0xFFFFFF, "B1 达到上限不回绕")
+	_ok(app.battle_controller.reference_messages.back().layout.text.begins_with("获得经验 1\n获得金钱 2\n获得兵粮 3"),
+			"B1 上限附近只显示实际入账")
 
 	_reset(app)
 	_fresh_state(app)

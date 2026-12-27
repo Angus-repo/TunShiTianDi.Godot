@@ -580,26 +580,20 @@ static func show_ordinary_battle_victory(app) -> void:
 static func show_battle_rewards(app) -> void:
 	if app.battle_rewards_issued or app.battle == null:
 		return
-	var experience: int = app.battle.experience_reward()
-	var gold: int = app.battle.gold_reward()
-	var food: int = app.battle.food_reward()
-	var gold_cap: int = 0xFFFFFF
-	var experience_multiplier: int = GameplaySettings.experience_multiplier()
-	var gold_multiplier: int = GameplaySettings.gold_multiplier()
-	var luofeng: bool = app.battle_id == LuofengBattle.BATTLE_ID
-	if experience_multiplier != 1 or luofeng:
-		experience = GameplaySettings.boosted_reward(experience, experience_multiplier,
-				app.state.experience, Progression.MAXIMUM_EXPERIENCE)
-	if gold_multiplier != 1 or luofeng:
-		gold = GameplaySettings.boosted_reward(gold, gold_multiplier,
-				app.state.gold & gold_cap, gold_cap)
+	# 只在结算时套用倍率。先截到可入账的数量，避免金钱或兵粮超过 24 位后归零。
+	var experience := GameplaySettings.boosted_reward(app.battle.experience_reward(),
+			GameplaySettings.experience_multiplier(), app.state.experience, Progression.MAXIMUM_EXPERIENCE)
+	var gold := GameplaySettings.boosted_reward(app.battle.gold_reward(),
+			GameplaySettings.gold_multiplier(), app.state.gold, 0xFFFFFF)
+	var food := GameplaySettings.boosted_reward(app.battle.food_reward(),
+			GameplaySettings.food_multiplier(), app.state.food, 0xFFFFFF)
 	var reward := "获得经验 %d\n获得金钱 %d\n获得兵粮 %d" % [experience, gold, food]
 	# Original 003D/E grant these counters when the reward message opens.
 	# B582 applies levels afterward.
 	app.battle_rewards_issued = true
 	app.state.experience = Progression.clamp_experience(app.state.experience + experience)
-	app.state.gold = (app.state.gold + gold) & gold_cap
-	app.state.food = (app.state.food + food) & 0xFFFFFF
+	app.state.gold += gold
+	app.state.food += food
 	# 本场所得和到账后的全军总量一起显示，即使没有升级、战利品或受降。
 	GameBattleSurrender.refresh_surrender_summary(app)
 	var messages: Array[String] = []

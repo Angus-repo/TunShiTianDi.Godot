@@ -67,7 +67,7 @@ func _run() -> void:
 	for title in titles:
 		_check(_visible(title), "visible link " + title)
 	var toggle := ["关闭", "开启"]
-	var rewards := ["0倍", "1倍", "2倍", "4倍", "8倍"]
+	var rewards := ["0倍", "1倍", "2倍", "4倍", "8倍", "10倍"]
 	await _enter(titles[0])
 	_check(panel.entries.size() == (6 if GameDisplay.touch_enabled else 5), "common options")
 	_check(panel.entries.back().caption == "语言", "language option last")
@@ -118,14 +118,18 @@ func _run() -> void:
 	await _leave(titles[1])
 	await _press("move_down")
 	await _enter(titles[2])
-	await _cycle(["随机遇敌", "战斗经验", "战斗金钱", "兵粮不消耗", "穿墙"],
-			[toggle, rewards, rewards, toggle, toggle], [1, 1, 1, 0, 0])
+	_check(_visible("10倍") and panel.entries.size() == 6, "all three rewards available")
+	await _cycle(["随机遇敌", "战斗经验", "战斗金钱", "战斗兵粮", "兵粮不消耗", "穿墙"],
+			[toggle, rewards, rewards, rewards, toggle, toggle], [1, 5, 5, 5, 0, 0])
 	await _press("move_up")
 	await _press("move_up")
-	await _press("move_right")
+	await _press("move_left")  # 兵粮 8 倍
 	await _press("move_up")
-	await _press("move_right")
-	await _press("move_right")
+	for step in 3:
+		await _press("move_left")  # 金钱 2 倍
+	await _press("move_up")
+	for step in 2:
+		await _press("move_left")  # 经验 4 倍
 	await _leave(titles[2])
 	for n in 4:
 		if n % 2 == 1:
@@ -135,6 +139,8 @@ func _run() -> void:
 				"经验倍率重新打开 %d" % n)
 		_check(panel.entries[2].value_text == "2倍" and GameplaySettings.gold_multiplier() == 2,
 				"金钱倍率重新打开 %d" % n)
+		_check(panel.entries[3].value_text == "8倍" and GameplaySettings.food_multiplier() == 8,
+				"兵粮倍率重新打开 %d" % n)
 		await _leave(titles[2])
 	await _press("move_down")
 	await _enter(titles[3])
@@ -199,7 +205,7 @@ func _cycle(captions: Array, choices: Array, initial: Array) -> void:
 			_check(entry.can_adjust(-1) and entry.can_adjust(1) == (i < values.size() - 1),
 					"arrows at row %d, index %d" % [row, i])
 			if entry.caption == "战斗经验" and values[i] == "2倍":
-				_check(GameplaySettings.experience_multiplier() == 2 and GameplaySettings.gold_multiplier() == 1,
+				_check(GameplaySettings.experience_multiplier() == 2 and GameplaySettings.gold_multiplier() == 10 and GameplaySettings.food_multiplier() == 10,
 						"independent rewards")
 				if DisplayServer.get_name() != "headless":
 					await RenderingServer.frame_post_draw

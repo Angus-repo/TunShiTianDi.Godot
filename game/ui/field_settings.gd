@@ -110,7 +110,9 @@ static func _show_common(app) -> void:
 		virtual_keys.read_index = GameplaySettings.virtual_buttons
 		virtual_keys.hint = "关闭后双指轻点屏幕即可恢复"
 		entries.append(virtual_keys)
-	entries.append(Option.new("语言", ["简体中文", "繁體中文"], GameplaySettings.language(), GameplaySettings.set_language))
+	entries.append(Option.new("语言", ["跟随系统", "简体中文", "繁體中文"],
+			GameplaySettings.language_preference() + 1,
+			func(i: int): GameplaySettings.set_language(i - 1)))
 	_show_group(app, entries)
 
 

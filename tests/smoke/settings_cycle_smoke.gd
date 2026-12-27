@@ -74,10 +74,15 @@ func _run() -> void:
 	# 从当前菜单切换并切回，确认已显示的标签立即刷新，键盘和触屏都能返回首行。
 	for step in panel.entries.size() - 1:
 		await _press("move_down")
+	_check(_visible("跟随系统"), "new installation follows OS")
+	await _press("move_right")
+	_check(_visible("简体中文"), "explicit simplified")
 	await _press("move_right")
 	_check(_visible("語言") and _visible("背景音樂"), "traditional labels after switch")
 	await _press("move_left")
 	_check(_visible("语言") and _visible("背景音乐"), "simplified labels after switch")
+	await _press("move_left")
+	_check(_visible("跟随系统") and GameplaySettings.language_preference() == GameplaySettings.FOLLOW_SYSTEM, "return to OS")
 	for step in panel.entries.size() - 1:
 		await _press("move_up")
 	await _cycle(["文字速度", "音量", "背景音乐", "按键记忆"],

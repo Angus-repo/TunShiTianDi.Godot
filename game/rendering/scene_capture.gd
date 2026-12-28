@@ -3,9 +3,10 @@ extends RefCounted
 ## 每张快照只绘制一次。保留 SubViewport 的纹理直到最后一段转场用完它。
 ## 和实时帧共享关卡、动画、字体等资源，快照中的控件与相机各自独立。
 
-const BATTLE_SCENE := preload("res://game/battle/battle.tscn")
-const ENCOUNTER_HUD := preload("res://game/ui/encounter_hud.tscn")
-const UI_SCENE := preload("res://game/ui/ui_scene.tscn")
+# Resolve packed scenes on demand to avoid circular HUD script imports during export.
+const BATTLE_SCENE := "res://game/battle/battle.tscn"
+const ENCOUNTER_HUD := "res://game/ui/encounter_hud.tscn"
+const UI_SCENE := "res://game/ui/ui_scene.tscn"
 
 var viewport: SubViewport
 var width: int
@@ -120,12 +121,12 @@ func render_actors(app: GameApplication) -> void:
 func prepare_encounter() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_prepare_battle()
-	_hud = ENCOUNTER_HUD.instantiate()
+	_hud = load(ENCOUNTER_HUD).instantiate()
 	viewport.add_child(_hud)
 
 
 func _prepare_battle() -> void:
-	_battle = BATTLE_SCENE.instantiate()
+	_battle = load(BATTLE_SCENE).instantiate()
 	viewport.add_child(_battle)
 	_battle.setup()
 	_battle.set_native_active(true)
@@ -153,7 +154,7 @@ func render_game(app: GameApplication, retain_opacity: bool, background_only := 
 		var window := GameDisplay.render_size()
 		opening.present(GameDisplay.frame_rect(window.x, window.y).position, ratio, app.opening_oath_scene)
 	if _hud == null:
-		_hud = UI_SCENE.instantiate()
+		_hud = load(UI_SCENE).instantiate()
 		viewport.add_child(_hud)
 	_hud.frozen = not retain_opacity
 	if retain_opacity:

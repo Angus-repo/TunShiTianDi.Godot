@@ -51,6 +51,7 @@ func _conversion(cases: Dictionary) -> void:
 
 func _settings() -> void:
 	var expected := {"zh_TW": 1, "zh_HK": 1, "zh_MO": 1, "zh_Hant": 1, "zh_Hant_TW": 1, "zh-TW": 1,
+		"zh_TW_#Hant": 1, "zh__#Hant": 1, "zh_HK_#Hans": 0, "zh-Hant-CN": 1, "ZH-tw": 1,
 		"zh_CN": 0, "zh_Hans_HK": 0, "zh_SG": 0, "zh": 0, "en_US": 0, "ja_JP": 0}
 	_none(expected.keys().filter(func(key): return GameplaySettings.default_language(key) != expected[key]),
 			"默认语言按系统语言决定")
@@ -76,6 +77,12 @@ func _settings() -> void:
 		_check(shown == ["设置", "設定"][language], "切换后立即生效：" + shown)
 		GameplaySettings.settings = null
 		_check(GameplaySettings.language() == language, "重新读档后仍记得语言 %d" % language)
+	GameplaySettings.set_language(GameplaySettings.FOLLOW_SYSTEM)
+	GameplaySettings.set_master_volume(3)
+	GameplaySettings.settings = null
+	_check(GameplaySettings.language_preference() == GameplaySettings.FOLLOW_SYSTEM, "音量修改后仍跟随系统")
+	_check(GameplaySettings.language() == GameplaySettings.default_language(), "系统语言重新加载")
+	_check(DisplayText.to_traditional("跟随系统") == "跟隨系統", "跟隨系統選項")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameplaySettings.settings_path))
 
 

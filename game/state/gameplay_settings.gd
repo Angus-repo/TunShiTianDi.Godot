@@ -3,9 +3,11 @@ class_name GameplaySettings
 extends RefCounted
 
 
-const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8]
+const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8, 16, 32, 64]
 enum PortraitStyle { DEFAULT, FIRST, SECOND }
 enum Language { SIMPLIFIED, TRADITIONAL }
+const FOLLOW_SYSTEM := -1
+static var _system_language: Language = default_language()
 
 
 class SettingsData extends RefCounted:
@@ -16,7 +18,8 @@ class SettingsData extends RefCounted:
 	var walk_through_walls: bool = false
 	var pixel_font: bool = true
 	var portrait_style := PortraitStyle.DEFAULT
-	var language := GameplaySettings.default_language()
+	# Keep the preference separate from the resolved display language.
+	var language: int = FOLLOW_SYSTEM
 	var crt_filter: bool = false
 	var hd2d_perspective: bool = true
 	var actor_outline: bool = true
@@ -68,8 +71,9 @@ class SettingsData extends RefCounted:
 		if (style is int or style is float) and int(style) in PortraitStyle.values():
 			portrait_style = int(style) as PortraitStyle
 		var saved_language = d.get("language")
-		if (saved_language is int or saved_language is float) and int(saved_language) in Language.values():
-			language = int(saved_language) as Language
+		if (saved_language is int or saved_language is float) and JsonFields.is_integer(saved_language) \
+				and (int(saved_language) == FOLLOW_SYSTEM or int(saved_language) in Language.values()):
+			language = int(saved_language)
 		if d.has("crtFilter"):
 			crt_filter = JsonFields.saved_flag(d["crtFilter"])
 		if d.has("hd2dPerspective"):
@@ -145,19 +149,34 @@ static func set_portrait_style(value: int) -> void:
 
 
 static func language() -> Language:
+	var choice := language_preference()
+	if choice == FOLLOW_SYSTEM:
+		return _system_language
+	return choice as Language
+
+
+static func language_preference() -> int:
 	return _current().language
 
 
 static func set_language(value: int) -> void:
-	_update_settings(func(data): data.language = value as Language)
+	if value == FOLLOW_SYSTEM or value in Language.values():
+		_update_settings(func(data): data.language = value)
+
+
+static func refresh_system_language() -> void:
+	_system_language = default_language()
 
 
 ## 设置菜单要进游戏后才打得开，标题和开场先按系统语言决定。台湾、香港、澳门用繁体。
-static func default_language(locale := TranslationServer.get_locale()) -> Language:
-	var parts := locale.replace("-", "_").split("_")
-	if parts[0] != "zh" or parts.has("Hans"):
+static func default_language(locale: String = "") -> Language:
+	if locale.is_empty():
+		locale = OS.get_locale() if OS.has_feature("android") else TranslationServer.get_locale()
+	# Accept Android's zh_TW_#Hant, zh__#Hant, and BCP 47 zh-Hant-TW.
+	var parts := locale.to_lower().replace("-", "_").replace("#", "").split("_")
+	if parts[0] != "zh" or parts.has("hans"):
 		return Language.SIMPLIFIED
-	for region in ["Hant", "TW", "HK", "MO"]:
+	for region in ["hant", "tw", "hk", "mo"]:
 		if parts.has(region):
 			return Language.TRADITIONAL
 	return Language.SIMPLIFIED

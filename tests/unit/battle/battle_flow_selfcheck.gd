@@ -195,6 +195,16 @@ func _encounter_party(app, seed: int) -> Array:
 	return enemies
 
 
+func _prepare_reward_battle(app) -> void:
+	_reset(app)
+	_fresh_state(app)
+	app.battle_controller = FakeController.new()
+	var rewards_enemies: Array = _encounter_party(app, 0x3C91)
+	app.battle = BattleEngine.new(BATTLE.build_allies(app), rewards_enemies, app.state.random_seed)
+	app.battle.database = app.database
+	app.battle.chapter = app.state.chapter
+
+
 func _explicit_wait_of(table_wait: int) -> int:
 	return DialogueWait.AUTOMATIC if table_wait == 0 \
 			else (DialogueWait.HELD_AB_WITH_DELAY if table_wait == 1
@@ -493,13 +503,7 @@ func _run_in_tree() -> void:
 			"A5 固定仗 0x14 敌队已装配 + 开场阵形取鹤翼（ConfigureEnemyBattle 消费面）")
 	# ══ B 结算字段回写 ══
 	print("── B 结算字段回写 ──")
-	_reset(app)
-	_fresh_state(app)
-	app.battle_controller = FakeController.new()
-	var rewards_enemies: Array = _encounter_party(app, 0x3C91)
-	app.battle = BattleEngine.new(BATTLE.build_allies(app), rewards_enemies, app.state.random_seed)
-	app.battle.database = app.database
-	app.battle.chapter = app.state.chapter
+	_prepare_reward_battle(app)
 	var exp0: int = app.state.experience
 	var gold0: int = app.state.gold
 	var food0: int = app.state.food
@@ -525,6 +529,23 @@ func _run_in_tree() -> void:
 	var gold_after: int = app.state.gold
 	BATTLE.show_battle_rewards(app)
 	_ok(app.state.gold == gold_after, "B1 二次 ShowBattleRewards 幂等不重复发钱")
+
+	# 同一场野战分别选择不同倍率，核对战果提示和实际入账。
+	for rates in [[16, 32], [32, 64], [64, 16]]:
+		_prepare_reward_battle(app)
+		GameplaySettings.settings.experience_multiplier = rates[0]
+		GameplaySettings.settings.gold_multiplier = rates[1]
+		BATTLE.show_battle_rewards(app)
+		var xp: int = exp_gain * rates[0]
+		var gold: int = gold_gain * rates[1]
+		_ok(app.state.experience == exp0 + xp and app.state.gold == gold0 + gold
+				and app.state.food == food0 + food_gain,
+				"B1 经验%d倍、金钱%d倍，兵粮不变" % rates)
+		_ok(_delivered_text(app.battle_controller).begins_with(
+				"获得经验 %d\n获得金钱 %d\n获得兵粮 %d" % [xp, gold, food_gain]),
+				"B1 经验%d倍、金钱%d倍提示符合入账" % rates)
+	GameplaySettings.settings.experience_multiplier = 1
+	GameplaySettings.settings.gold_multiplier = 1
 
 	_reset(app)
 	_fresh_state(app)

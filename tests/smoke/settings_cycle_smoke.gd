@@ -67,17 +67,22 @@ func _run() -> void:
 	for title in titles:
 		_check(_visible(title), "visible link " + title)
 	var toggle := ["关闭", "开启"]
-	var rewards := ["0倍", "1倍", "2倍", "4倍", "8倍"]
+	var rewards := ["0倍", "1倍", "2倍", "4倍", "8倍", "16倍", "32倍", "64倍"]
 	await _enter(titles[0])
 	_check(panel.entries.size() == (6 if GameDisplay.touch_enabled else 5), "common options")
 	_check(panel.entries.back().caption == "语言", "language option last")
 	# 从当前菜单切换并切回，确认已显示的标签立即刷新，键盘和触屏都能返回首行。
 	for step in panel.entries.size() - 1:
 		await _press("move_down")
+	_check(_visible("跟随系统"), "new installation follows OS")
+	await _press("move_right")
+	_check(_visible("简体中文"), "explicit simplified")
 	await _press("move_right")
 	_check(_visible("語言") and _visible("背景音樂"), "traditional labels after switch")
 	await _press("move_left")
 	_check(_visible("语言") and _visible("背景音乐"), "simplified labels after switch")
+	await _press("move_left")
+	_check(_visible("跟随系统") and GameplaySettings.language_preference() == GameplaySettings.FOLLOW_SYSTEM, "return to OS")
 	for step in panel.entries.size() - 1:
 		await _press("move_up")
 	await _cycle(["文字速度", "音量", "背景音乐", "按键记忆"],
@@ -117,18 +122,19 @@ func _run() -> void:
 			[toggle, rewards, rewards, toggle, toggle], [1, 1, 1, 0, 0])
 	await _press("move_up")
 	await _press("move_up")
-	await _press("move_right")
+	for step in range(1, rewards.find("32倍")):
+		await _press("move_right")
 	await _press("move_up")
-	await _press("move_right")
-	await _press("move_right")
+	for step in range(1, rewards.find("64倍")):
+		await _press("move_right")
 	await _leave(titles[2])
 	for n in 4:
 		if n % 2 == 1:
 			GameplaySettings.settings = null
 		await _enter(titles[2])
-		_check(panel.entries[1].value_text == "4倍" and GameplaySettings.experience_multiplier() == 4,
+		_check(panel.entries[1].value_text == "64倍" and GameplaySettings.experience_multiplier() == 64,
 				"经验倍率重新打开 %d" % n)
-		_check(panel.entries[2].value_text == "2倍" and GameplaySettings.gold_multiplier() == 2,
+		_check(panel.entries[2].value_text == "32倍" and GameplaySettings.gold_multiplier() == 32,
 				"金钱倍率重新打开 %d" % n)
 		await _leave(titles[2])
 	await _press("move_down")
